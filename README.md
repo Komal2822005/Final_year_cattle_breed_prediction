@@ -56,6 +56,9 @@ git clone https://github.com/komal2822005/cattle-breed-recognition.git
 
 
 Step 2: Install dependencies
+pip install -r requirements.txt
+
+### Step 3: Run application
 python app.py
 
 
