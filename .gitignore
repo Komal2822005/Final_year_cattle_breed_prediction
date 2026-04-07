@@ -1,0 +1,5 @@
+CLEAN_DATASET_150_MOBILENETV2/
+dataset/
+*.zip
+__pycache__/
+static/uploads/
