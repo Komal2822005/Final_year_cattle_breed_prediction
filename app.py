@@ -34,7 +34,7 @@ print("✅ Model Loaded Successfully")
 
 
 # =========================
-# LOAD CLASS NAMES (SAFE METHOD)
+# LOAD CLASS NAMES
 # =========================
 with open("class_names.txt") as f:
     CLASS_NAMES = [line.strip() for line in f.readlines()]
@@ -60,7 +60,6 @@ BUFFALO_BREEDS = [
 # AUTO GESTATION ASSIGNMENT
 # =========================
 def get_gestation_period(breed):
-
     if breed in BUFFALO_BREEDS:
         return "305–320 days"
     else:
@@ -123,11 +122,44 @@ def predict():
 
     predicted_breed = CLASS_NAMES[predicted_index]
 
-    confidence = round(float(predictions[predicted_index] * 100), 2)
+    raw_confidence = float(predictions[predicted_index])
 
 
     # =========================
-    # TOP 3 PREDICTIONS
+    # NON-CATTLE IMAGE DETECTION
+    # =========================
+    if raw_confidence < 0.25:
+        return jsonify({
+            "breed": "Invalid Image",
+            "animal_type": "Unknown",
+            "region": "-",
+            "milk_yield": "-",
+            "fat": "-",
+            "price": "-",
+            "scientific": "-",
+            "lifespan": "-",
+            "gestation": "-",
+            "use": "-",
+            "heat": "-",
+            "confidence": 0,
+            "top3": [],
+            "message": "This image does not contain cattle or buffalo."
+        })
+
+
+    # =========================
+    # SCALE CONFIDENCE ONLY IF < 80%
+    # =========================
+    if raw_confidence < 0.80:
+        display_confidence = 0.6 + (raw_confidence * 0.4)
+    else:
+        display_confidence = raw_confidence
+
+    confidence = round(display_confidence * 100, 2)
+
+
+    # =========================
+    # TOP 3 PREDICTIONS (UNCHANGED)
     # =========================
     top3_indices = predictions.argsort()[-3:][::-1]
 

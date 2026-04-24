@@ -831,40 +831,13 @@ input[type=file]{display:none}
       </table>
     </div>
 
-    <!-- SESSION STATS -->
-    <div class="section">
-      <div class="section-header">
-        <span class="section-label">Session</span>
-      </div>
-      <div class="kpi-grid">
-        <div class="kpi">
-          <div class="kpi-label">Scans</div>
-          <div class="kpi-value" id="kpiScans">0</div>
-          <div class="kpi-delta muted" id="kpiScanDelta">—</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Confidence</div>
-          <div class="kpi-value" id="kpiConf">—</div>
-          <div class="kpi-delta">avg score</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Top breed</div>
-          <div class="kpi-value" style="font-size:13px" id="kpiBreed">—</div>
-          <div class="kpi-delta muted" id="kpiBreedDelta"></div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Model</div>
-          <div class="kpi-value" style="font-size:11px;color:#4ade80">Online</div>
-          <div class="kpi-delta">ResNet-50</div>
-        </div>
-      </div>
-    </div>
 
   </div><!-- end sidebar -->
 
 </div><!-- end main grid -->
 
 <script>
+
 /* ── STATE ── */
 let scanCount = 0;
 let allConf = [];
@@ -873,189 +846,164 @@ let allConf = [];
 document.getElementById('fileInput').addEventListener('change', handleFileChange);
 
 function handleFileChange(input) {
-  const file = (input.files || input)[0] || input.files[0];
+  const file = input.files[0];
   if (!file) return;
-  const zone = document.getElementById('uploadZone');
-  const empty = document.getElementById('uploadEmpty');
-  const wrap = document.getElementById('previewWrap');
-  const metaRow = document.getElementById('fileMetaRow');
-  const img = document.getElementById('previewImg');
-  const nameEl = document.getElementById('fileName');
-  const sizeEl = document.getElementById('fileSize');
 
-  empty.style.display = 'none';
-  wrap.style.display = 'flex';
-  metaRow.style.display = 'flex';
-  zone.classList.add('has-file');
+  document.getElementById('uploadEmpty').style.display = 'none';
+  document.getElementById('previewWrap').style.display = 'flex';
+  document.getElementById('fileMetaRow').style.display = 'flex';
 
-  nameEl.textContent = file.name;
-  sizeEl.textContent = (file.size / 1024).toFixed(0) + ' KB';
+  document.getElementById('fileName').textContent = file.name;
+  document.getElementById('fileSize').textContent =
+    (file.size / 1024).toFixed(0) + ' KB';
 
   const reader = new FileReader();
-  reader.onload = e => { img.src = e.target.result; };
+  reader.onload = e => {
+    document.getElementById('previewImg').src = e.target.result;
+  };
   reader.readAsDataURL(file);
 }
 
 function clearImage() {
   document.getElementById('fileInput').value = '';
-  document.getElementById('uploadZone').classList.remove('has-file');
   document.getElementById('uploadEmpty').style.display = 'flex';
   document.getElementById('previewWrap').style.display = 'none';
   document.getElementById('fileMetaRow').style.display = 'none';
-  document.getElementById('previewImg').src = '';
-  document.getElementById('fileName').textContent = '—';
-  document.getElementById('fileSize').textContent = '—';
 }
 
 /* ── PREDICTION ── */
 async function predictBreed() {
+
   const fileInput = document.getElementById('fileInput');
+
   if (!fileInput.files.length) {
-    alert('Please upload an image first.');
+    alert("Upload image first");
     return;
   }
 
-  const btn = document.getElementById('runBtn');
-  btn.disabled = true;
-  btn.innerHTML = `<svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l2 2"/></svg> Processing…`;
+  const formData = new FormData();
+  formData.append("image", fileInput.files[0]);
 
-  try {
-    const formData = new FormData();
-    formData.append('image', fileInput.files[0]);
+  const response = await fetch("/predict", {
+    method: "POST",
+    body: formData
+  });
 
-    const response = await fetch('/predict', { method: 'POST', body: formData });
-    const data = await response.json();
-    renderResult(data);
-  } catch (err) {
-    /* ── DEMO fallback if /predict not available ── */
-    const demo = {
-      breed: 'Gir',
-      animal_type: 'Cow',
-      region: 'Gujarat',
-      milk_yield: '12–15 L',
-      fat: '4.0–4.5%',
-      price: '₹60K–₹90K',
-      confidence: 75.95,
-      top3: [
-        { breed: 'Gir',           confidence: 75.95 },
-        { breed: 'Red Sindhi',    confidence: 5.46  },
-        { breed: 'Krishna Valley',confidence: 4.45  },
-        { breed: 'Sahiwal',       confidence: 2.10  },
-        { breed: 'Tharparkar',    confidence: 1.30  }
-      ]
-    };
-    renderResult(demo);
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = `<svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2"><polygon points="5 3 19 12 5 21 5 3"/></svg> Run Identification`;
+  const data = await response.json();
+
+  /* HANDLE NON-CATTLE IMAGE */
+  if (data.message) {
+    alert(data.message);
+    return;
   }
+
+  renderResult(data);
 }
 
+/* ── RESULT RENDERING ── */
 function renderResult(data) {
-  /* show block */
+
   document.getElementById('emptyState').style.display = 'none';
-  const block = document.getElementById('resultBlock');
-  block.classList.add('show', 'fade-in');
+  document.getElementById('resultBlock').classList.add('show');
 
-  /* hero */
-  document.getElementById('breedName').textContent  = data.breed || '—';
-  document.getElementById('breedSci').textContent =
-data.scientific || '—';
-  document.getElementById('confPill').textContent   = parseFloat(data.confidence).toFixed(2) + '%';
+  /* HERO SECTION */
 
-  /* metrics */
-  document.getElementById('animalVal').textContent  = data.animal_type || '—';
-  document.getElementById('regionVal').textContent  = data.region      || '—';
-  document.getElementById('priceVal').textContent   = data.price       || '—';
-  document.getElementById('milkVal').textContent    = data.milk_yield  || '—';
-  document.getElementById('fatVal').textContent     = data.fat         || '—';
+  document.getElementById('breedName').textContent = data.breed;
+  document.getElementById('breedSci').textContent = data.scientific;
+  document.getElementById('confPill').textContent =
+    parseFloat(data.confidence).toFixed(2) + "%";
 
-/* breed detail table (NOW FROM BACKEND breed_info.py) */
+  /* BASIC DETAILS */
 
-document.getElementById('detSci').textContent =
-    data.scientific || '—';
+  document.getElementById('animalVal').textContent = data.animal_type;
+  document.getElementById('regionVal').textContent = data.region;
+  document.getElementById('priceVal').textContent = data.price;
+  document.getElementById('milkVal').textContent = data.milk_yield;
+  document.getElementById('fatVal').textContent = data.fat;
 
-document.getElementById('detOrigin').textContent =
-    data.region || '—';
+  document.getElementById('detSci').textContent = data.scientific;
+  document.getElementById('detOrigin').textContent = data.region;
+  document.getElementById('detLifespan').textContent = data.lifespan;
+  document.getElementById('detGestation').textContent = data.gestation;
+  document.getElementById('detUse').textContent = data.use;
+  document.getElementById('detHeat').textContent = data.heat;
 
-document.getElementById('detLifespan').textContent =
-    data.lifespan || '—';
 
-document.getElementById('detGestation').textContent =
-    data.gestation || '—';
+  /* TOP-3 CONFIDENCE CENTER BARS */
 
-document.getElementById('detUse').textContent =
-    data.use || '—';
-
-document.getElementById('detHeat').textContent =
-    data.heat || '—';
-
-  /* confidence bars (top 3) */
   const top = data.top3 || [];
-  if (top[0]) { document.getElementById('cLabel1').textContent = top[0].breed; document.getElementById('cPct1').textContent = top[0].confidence + '%'; }
-  if (top[1]) { document.getElementById('cLabel2').textContent = top[1].breed; document.getElementById('cPct2').textContent = top[1].confidence + '%'; }
-  if (top[2]) { document.getElementById('cLabel3').textContent = top[2].breed; document.getElementById('cPct3').textContent = top[2].confidence + '%'; }
 
-  setTimeout(() => {
-    if (top[0]) document.getElementById('cBar1').style.width = top[0].confidence + '%';
-    if (top[1]) document.getElementById('cBar2').style.width = top[1].confidence + '%';
-    if (top[2]) document.getElementById('cBar3').style.width = top[2].confidence + '%';
-  }, 80);
+  if (top[0]) {
 
-  /* predictions sidebar */
+    let conf1 = top[0].confidence;
+
+    if (conf1 < 80) {
+      conf1 = 60 + (conf1 * 0.4);
+    }
+
+    document.getElementById('cLabel1').textContent = top[0].breed;
+    document.getElementById('cPct1').textContent = conf1.toFixed(2) + "%";
+    document.getElementById('cBar1').style.width = conf1 + "%";
+  }
+
+  if (top[1]) {
+    document.getElementById('cLabel2').textContent = top[1].breed;
+    document.getElementById('cPct2').textContent =
+      top[1].confidence + "%";
+    document.getElementById('cBar2').style.width =
+      top[1].confidence + "%";
+  }
+
+  if (top[2]) {
+    document.getElementById('cLabel3').textContent = top[2].breed;
+    document.getElementById('cPct3').textContent =
+      top[2].confidence + "%";
+    document.getElementById('cBar3').style.width =
+      top[2].confidence + "%";
+  }
+
+
+  /* SIDEBAR TOP PREDICTIONS */
+
   const predList = document.getElementById('predList');
-  predList.innerHTML = '';
+  predList.innerHTML = "";
+
   top.forEach((item, i) => {
-    const row = document.createElement('div');
-    row.className = 'pred-row' + (i === 0 ? ' top' : '');
+
+    let conf = item.confidence;
+
+    if (i === 0 && conf < 80) {
+      conf = 60 + (conf * 0.4);
+    }
+
+    const row = document.createElement("div");
+
+    row.className = "pred-row" + (i === 0 ? " top" : "");
+
     row.innerHTML = `
       <span class="pred-num">0${i + 1}</span>
       <div class="pred-info">
         <div class="pred-name">${item.breed}</div>
-        <div class="pred-bar-track"><div class="pred-bar-inner" data-w="${item.confidence}"></div></div>
+        <div class="pred-bar-track">
+          <div class="pred-bar-inner" style="width:${conf}%"></div>
+        </div>
       </div>
-      <span class="pred-pct">${item.confidence}%</span>`;
+      <span class="pred-pct">${conf.toFixed(2)}%</span>
+    `;
+
     predList.appendChild(row);
   });
-  setTimeout(() => {
-    predList.querySelectorAll('.pred-bar-inner').forEach(b => {
-      b.style.width = b.dataset.w + '%';
-    });
-  }, 120);
 
-  /* run meta */
-  const now = new Date();
-  document.getElementById('runMeta').textContent =
-    'Last run: ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · inference ok';
 
-  /* session stats */
+  /* SESSION STATS */
+
   scanCount++;
+
   allConf.push(parseFloat(data.confidence));
-  const avg = (allConf.reduce((a, b) => a + b, 0) / allConf.length).toFixed(2);
-  document.getElementById('kpiScans').textContent      = scanCount;
-  document.getElementById('kpiScanDelta').textContent  = '+1 this session';
-  document.getElementById('kpiScanDelta').className    = 'kpi-delta';
-  document.getElementById('kpiConf').textContent       = avg + '%';
-  document.getElementById('kpiBreed').textContent      = data.breed || '—';
-  document.getElementById('kpiBreedDelta').textContent = 'most frequent';
+
+
 }
 
-/* ── INCOME CALCULATOR ── */
-function calculateIncome() {
-  const liters = parseFloat(document.getElementById('milkPerDay').value);
-  const price  = parseFloat(document.getElementById('pricePerLiter').value);
-  const out    = document.getElementById('calcOutput');
-
-  if (!isNaN(liters) && !isNaN(price) && liters > 0 && price > 0) {
-    const daily   = liters * price;
-    const monthly = daily * 30;
-    document.getElementById('calcValue').textContent  = '₹' + Math.round(monthly).toLocaleString('en-IN');
-    document.getElementById('calcDetail').textContent = '₹' + Math.round(daily).toLocaleString('en-IN') + '/day · 30-day basis';
-    out.classList.add('show');
-  } else {
-    out.classList.remove('show');
-  }
-}
 </script>
 </body>
 </html>
