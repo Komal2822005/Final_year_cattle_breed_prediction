@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Image-Based Cattle and Buffalo Breed Recognition System
 
 This project is a deep learning-based web application that identifies cattle and buffalo breeds from images using the MobileNetV2 model and displays detailed breed information.
@@ -95,3 +96,7 @@ Komal Wakodikar
 
 
 
+=======
+# Final_year_cattle_breed_prediction
+Image-based breed recognition system for cattle and buffalo using deep learning techniques for automatic classification from input images.
+>>>>>>> c43c53b1c4a489d5b06155e1266767782172b682
